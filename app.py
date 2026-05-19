@@ -11,8 +11,11 @@ from ta.trend import MACD, EMAIndicator
 from ta.volatility import BollingerBands
 
 from streamlit_autorefresh import st_autorefresh
+from yahooquery import search
 
-# ---------------- PAGE CONFIG ---------------- #
+# =========================
+# PAGE CONFIG
+# =========================
 
 st.set_page_config(
     page_title="AI Trading Platform Pro",
@@ -20,14 +23,18 @@ st.set_page_config(
     layout="wide"
 )
 
-# ---------------- AUTO REFRESH ---------------- #
+# =========================
+# AUTO REFRESH
+# =========================
 
 st_autorefresh(
     interval=10000,
     key="live_market"
 )
 
-# ---------------- CUSTOM CSS ---------------- #
+# =========================
+# CUSTOM CSS
+# =========================
 
 st.markdown("""
 <style>
@@ -75,16 +82,20 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# ---------------- HERO SECTION ---------------- #
+# =========================
+# HERO SECTION
+# =========================
 
 st.markdown("""
 <div class="hero">
     <h1>🚀 AI Trading Platform Pro</h1>
-    <p>Professional AI-Powered Live Market Prediction Platform</p>
+    <p>Live AI Powered Stock Market Analysis Platform</p>
 </div>
 """, unsafe_allow_html=True)
 
-# ---------------- MARKET STATUS ---------------- #
+# =========================
+# MARKET STATUS
+# =========================
 
 st.subheader("🌍 Live Market Status")
 
@@ -94,26 +105,9 @@ c1.success("🇮🇳 NSE Market : LIVE")
 c2.info("🇺🇸 US Market : LIVE")
 c3.warning("₿ Crypto Market : 24/7")
 
-# ---------------- COMPANY MAP ---------------- #
-
-company_map = {
-
-    "reliance": "RELIANCE.NS",
-    "tcs": "TCS.NS",
-    "infosys": "INFY.NS",
-    "sbi": "SBIN.NS",
-    "hdfc bank": "HDFCBANK.NS",
-    "wipro": "WIPRO.NS",
-    "itc": "ITC.NS",
-    "tesla": "TSLA",
-    "apple": "AAPL",
-    "nvidia": "NVDA",
-    "amazon": "AMZN",
-    "bitcoin": "BTC-USD"
-
-}
-
-# ---------------- SIDEBAR ---------------- #
+# =========================
+# SIDEBAR
+# =========================
 
 st.sidebar.title("📌 Navigation")
 
@@ -128,7 +122,9 @@ page = st.sidebar.radio(
     ]
 )
 
-# ---------------- HOME PAGE ---------------- #
+# =========================
+# HOME PAGE
+# =========================
 
 if page == "Home":
 
@@ -136,14 +132,17 @@ if page == "Home":
 
     st.write("""
     Features:
-    - Live AI Prediction
+    - Live Market Updates
+    - AI Prediction
+    - RSI Indicator
     - MACD Indicator
     - EMA Crossover
     - Bollinger Bands
-    - RSI Indicator
     - AI Buy/Sell Score
-    - Portfolio Tracker
+    - Portfolio Tracking
     """)
+
+    # Market Movers
 
     st.subheader("🔥 Market Movers")
 
@@ -156,8 +155,8 @@ if page == "Home":
         st.write("""
         - RELIANCE.NS
         - TCS.NS
-        - NVDA
         - TSLA
+        - NVDA
         """)
 
     with g2:
@@ -171,36 +170,55 @@ if page == "Home":
         - SBIN.NS
         """)
 
+    # News
+
     st.subheader("📰 Market News")
 
     st.info("""
     📌 NVIDIA rises after AI demand
 
-    📌 Reliance expands digital business
-
     📌 Bitcoin volatility increases
+
+    📌 Reliance expands digital business
 
     📌 Indian IT sector growth continues
     """)
 
-# ---------------- LIVE MARKET ---------------- #
+# =========================
+# LIVE MARKET
+# =========================
 
 elif page == "Live Market":
 
     st.header("📊 Live Stock Market")
 
-    company_name = st.text_input(
-        "Search Company",
+    # AUTO SEARCH
+
+    user_input = st.text_input(
+        "🔍 Search Any Company",
         "Reliance"
     )
 
-    stock = company_map.get(
-        company_name.lower(),
-        company_name.upper()
-    )
+    stock_symbol = ""
+
+    try:
+
+        result = search(user_input)
+
+        stock_symbol = result["quotes"][0]["symbol"]
+
+        st.success(f"✅ Found Stock: {stock_symbol}")
+
+    except:
+
+        st.error("❌ Company not found")
+
+    stock = stock_symbol
+
+    # PERIOD
 
     period = st.selectbox(
-        "Select Period",
+        "Select Time Period",
         ["1mo", "3mo", "6mo", "1y", "5y"]
     )
 
@@ -208,36 +226,49 @@ elif page == "Live Market":
 
     data = yf.download(stock, period=period)
 
-    # FIX MULTIINDEX
+    # FIX YFINANCE ISSUE
 
     if isinstance(data.columns, pd.MultiIndex):
         data.columns = data.columns.get_level_values(0)
 
+    # CHECK DATA
+
     if not data.empty:
 
-        # ---------------- INDICATORS ---------------- #
+        # =========================
+        # INDICATORS
+        # =========================
 
         # RSI
+
         rsi_indicator = RSIIndicator(close=data["Close"])
+
         data["RSI"] = rsi_indicator.rsi()
 
-        # Moving Average
+        # MA20
+
         data["MA20"] = data["Close"].rolling(window=20).mean()
 
         # MACD
+
         macd = MACD(close=data["Close"])
 
         data["MACD"] = macd.macd()
+
         data["MACD_SIGNAL"] = macd.macd_signal()
 
         # EMA
+
         ema20 = EMAIndicator(close=data["Close"], window=20)
+
         ema50 = EMAIndicator(close=data["Close"], window=50)
 
         data["EMA20"] = ema20.ema_indicator()
+
         data["EMA50"] = ema50.ema_indicator()
 
         # Bollinger Bands
+
         bb = BollingerBands(
             close=data["Close"],
             window=20,
@@ -245,26 +276,48 @@ elif page == "Live Market":
         )
 
         data["BB_HIGH"] = bb.bollinger_hband()
+
         data["BB_LOW"] = bb.bollinger_lband()
 
-        # ---------------- BASIC METRICS ---------------- #
+        # =========================
+        # BASIC METRICS
+        # =========================
 
         latest_close = float(data["Close"].iloc[-1])
-        latest_rsi = float(data["RSI"].dropna().iloc[-1])
 
         highest = float(data["High"].max())
+
         lowest = float(data["Low"].min())
+
+        latest_rsi = float(data["RSI"].dropna().iloc[-1])
 
         st.subheader("📌 Market Overview")
 
         m1, m2, m3, m4 = st.columns(4)
 
-        m1.metric("Current Price", f"₹{latest_close:.2f}")
-        m2.metric("Highest", f"₹{highest:.2f}")
-        m3.metric("Lowest", f"₹{lowest:.2f}")
-        m4.metric("RSI", f"{latest_rsi:.2f}")
+        m1.metric(
+            "Current Price",
+            f"₹{latest_close:.2f}"
+        )
 
-        # ---------------- AI SIGNAL ---------------- #
+        m2.metric(
+            "Highest",
+            f"₹{highest:.2f}"
+        )
+
+        m3.metric(
+            "Lowest",
+            f"₹{lowest:.2f}"
+        )
+
+        m4.metric(
+            "RSI",
+            f"{latest_rsi:.2f}"
+        )
+
+        # =========================
+        # RSI SIGNAL
+        # =========================
 
         st.subheader("🤖 AI Trading Signal")
 
@@ -280,11 +333,13 @@ elif page == "Live Market":
 
             st.warning("🟡 HOLD → Neutral")
 
-        # ---------------- ADVANCED ANALYSIS ---------------- #
+        # =========================
+        # ADVANCED AI ANALYSIS
+        # =========================
 
         st.subheader("🚀 Advanced AI Analysis")
 
-        # MACD
+        # MACD SIGNAL
 
         if data["MACD"].iloc[-1] > data["MACD_SIGNAL"].iloc[-1]:
 
@@ -294,7 +349,7 @@ elif page == "Live Market":
 
             st.error("📉 MACD Signal: Bearish")
 
-        # EMA
+        # EMA SIGNAL
 
         if data["EMA20"].iloc[-1] > data["EMA50"].iloc[-1]:
 
@@ -304,9 +359,10 @@ elif page == "Live Market":
 
             st.error("🔴 EMA Crossover: Downtrend")
 
-        # Bollinger
+        # BOLLINGER SIGNAL
 
         upper_band = float(data["BB_HIGH"].iloc[-1])
+
         lower_band = float(data["BB_LOW"].iloc[-1])
 
         if latest_close > upper_band:
@@ -317,9 +373,10 @@ elif page == "Live Market":
 
             st.warning("⚠ Price Near Lower Bollinger Band")
 
-        # Volume
+        # VOLUME
 
         avg_volume = data["Volume"].mean()
+
         latest_volume = data["Volume"].iloc[-1]
 
         if latest_volume > avg_volume:
@@ -330,13 +387,15 @@ elif page == "Live Market":
 
             st.info("📉 Low Trading Volume")
 
-        # ---------------- AI BUY SELL SCORE ---------------- #
+        # =========================
+        # AI SCORE
+        # =========================
 
         st.subheader("🎯 AI Buy/Sell Score")
 
         score = 0
 
-        # RSI Score
+        # RSI SCORE
 
         if latest_rsi < 30:
             score += 25
@@ -344,7 +403,7 @@ elif page == "Live Market":
         elif latest_rsi > 70:
             score -= 25
 
-        # MACD Score
+        # MACD SCORE
 
         if data["MACD"].iloc[-1] > data["MACD_SIGNAL"].iloc[-1]:
             score += 25
@@ -352,7 +411,7 @@ elif page == "Live Market":
         else:
             score -= 25
 
-        # EMA Score
+        # EMA SCORE
 
         if data["EMA20"].iloc[-1] > data["EMA50"].iloc[-1]:
             score += 25
@@ -360,12 +419,12 @@ elif page == "Live Market":
         else:
             score -= 25
 
-        # Volume Score
+        # VOLUME SCORE
 
         if latest_volume > avg_volume:
             score += 25
 
-        # Final Score
+        # FINAL SCORE
 
         final_score = score + 50
 
@@ -376,7 +435,7 @@ elif page == "Live Market":
             f"{final_score}/100"
         )
 
-        # Final Recommendation
+        # FINAL RECOMMENDATION
 
         if final_score >= 75:
 
@@ -394,7 +453,9 @@ elif page == "Live Market":
 
             st.error("🔴 SELL Signal")
 
-        # ---------------- CANDLESTICK CHART ---------------- #
+        # =========================
+        # CANDLESTICK CHART
+        # =========================
 
         st.subheader("🕯 Live Candlestick Chart")
 
@@ -412,9 +473,14 @@ elif page == "Live Market":
             height=650
         )
 
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(
+            fig,
+            use_container_width=True
+        )
 
-        # ---------------- MACD CHART ---------------- #
+        # =========================
+        # MACD CHART
+        # =========================
 
         st.subheader("📈 MACD Indicator")
 
@@ -425,7 +491,9 @@ elif page == "Live Market":
 
         st.line_chart(macd_chart)
 
-        # ---------------- EMA CHART ---------------- #
+        # =========================
+        # EMA CHART
+        # =========================
 
         st.subheader("📉 EMA Crossover")
 
@@ -436,7 +504,9 @@ elif page == "Live Market":
 
         st.line_chart(ema_chart)
 
-        # ---------------- BOLLINGER CHART ---------------- #
+        # =========================
+        # BOLLINGER CHART
+        # =========================
 
         st.subheader("📊 Bollinger Bands")
 
@@ -448,7 +518,9 @@ elif page == "Live Market":
 
         st.line_chart(bb_chart)
 
-        # ---------------- FULL DATA ---------------- #
+        # =========================
+        # DOWNLOAD
+        # =========================
 
         with st.expander("📄 Show Full Market Data"):
 
@@ -463,26 +535,43 @@ elif page == "Live Market":
                 mime="text/csv"
             )
 
-# ---------------- LIVE AI PREDICTION ---------------- #
+# =========================
+# LIVE AI PREDICTION
+# =========================
 
 elif page == "Live AI Prediction":
 
     st.header("🤖 Live AI Prediction")
 
-    company_name = st.text_input(
-        "Search Company",
-        "TCS"
+    user_input = st.text_input(
+        "🔍 Search Any Company",
+        "Tesla"
     )
 
-    stock = company_map.get(
-        company_name.lower(),
-        company_name.upper()
-    )
+    stock_symbol = ""
+
+    try:
+
+        result = search(user_input)
+
+        stock_symbol = result["quotes"][0]["symbol"]
+
+        st.success(f"✅ Found Stock: {stock_symbol}")
+
+    except:
+
+        st.error("❌ Company not found")
+
+    stock = stock_symbol
+
+    # PERIOD
 
     period = st.selectbox(
         "Select Period",
         ["3mo", "6mo", "1y"]
     )
+
+    # DOWNLOAD
 
     data = yf.download(stock, period=period)
 
@@ -498,6 +587,7 @@ elif page == "Live AI Prediction":
         data["Days"] = np.arange(len(data))
 
         X = data[["Days"]]
+
         y = data["Close"]
 
         model = LinearRegression()
@@ -508,9 +598,13 @@ elif page == "Live AI Prediction":
 
         future_day = [[len(data) + 1]]
 
-        prediction = float(model.predict(future_day)[0])
+        prediction = float(
+            model.predict(future_day)[0]
+        )
 
-        current_price = float(data["Close"].iloc[-1])
+        current_price = float(
+            data["Close"].iloc[-1]
+        )
 
         # RESULTS
 
@@ -530,17 +624,25 @@ elif page == "Live AI Prediction":
 
         if prediction > current_price:
 
-            st.success("🟢 Bullish Trend Expected")
+            st.success(
+                "🟢 Bullish Trend Expected"
+            )
 
         else:
 
-            st.error("🔴 Bearish Trend Expected")
+            st.error(
+                "🔴 Bearish Trend Expected"
+            )
+
+        # CHART
 
         st.subheader("📈 Prediction Chart")
 
         st.line_chart(data["Close"])
 
-# ---------------- PORTFOLIO ---------------- #
+# =========================
+# PORTFOLIO
+# =========================
 
 elif page == "Portfolio":
 
@@ -562,13 +664,17 @@ elif page == "Portfolio":
 
     expected = investment * 1.15
 
-    st.info(f"📌 Total Investment: ₹{investment:,.2f}")
+    st.info(
+        f"📌 Total Investment: ₹{investment:,.2f}"
+    )
 
     st.success(
         f"🚀 Estimated Future Value: ₹{expected:,.2f}"
     )
 
-# ---------------- NIFTY TRACKER ---------------- #
+# =========================
+# NIFTY TRACKER
+# =========================
 
 elif page == "Nifty Tracker":
 
@@ -590,10 +696,15 @@ elif page == "Nifty Tracker":
 
             d = yf.download(s, period="5d")
 
-            if isinstance(d.columns, pd.MultiIndex):
+            if isinstance(
+                d.columns,
+                pd.MultiIndex
+            ):
                 d.columns = d.columns.get_level_values(0)
 
-            price = float(d["Close"].iloc[-1])
+            price = float(
+                d["Close"].iloc[-1]
+            )
 
             tracker[s] = f"₹{price:.2f}"
 
@@ -608,8 +719,12 @@ elif page == "Nifty Tracker":
 
     st.dataframe(tracker_df)
 
-# ---------------- FOOTER ---------------- #
+# =========================
+# FOOTER
+# =========================
 
 st.markdown("---")
 
-st.caption("© 2026 AI Trading Platform Pro | Built with Python & Streamlit")
+st.caption(
+    "© 2026 AI Trading Platform Pro | Built with Python & Streamlit"
+)
